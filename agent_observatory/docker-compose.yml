@@ -1,0 +1,77 @@
+version: '3.8'
+
+# Docker Compose configuration for observability backends
+# Usage:
+#   docker-compose up -d          # Start all services
+#   docker-compose up -d jaeger   # Start only Jaeger
+#   docker-compose down           # Stop all services
+
+services:
+  # Jaeger - Distributed tracing backend
+  # UI: http://localhost:16686
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: jaeger
+    ports:
+      - "16686:16686"   # Jaeger UI
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP
+      - "14250:14250"   # gRPC (legacy)
+      - "14268:14268"   # HTTP (legacy)
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    restart: unless-stopped
+
+  # Prometheus - Metrics collection
+  # UI: http://localhost:9090
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    restart: unless-stopped
+
+  # Grafana - Metrics visualization
+  # UI: http://localhost:3000 (admin/admin)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  grafana_data:
+
+# Quick start:
+# 1. Start Jaeger only: docker-compose up -d jaeger
+# 2. Run your agent: python examples/multi_agent_task.py --jaeger
+# 3. View traces: http://localhost:16686
+#
+# Full stack:
+# 1. Create prometheus.yml (see below)
+# 2. docker-compose up -d
+# 3. Configure Grafana data sources
+# 4. Import dashboards
+
+# prometheus.yml example:
+# global:
+#   scrape_interval: 15s
+# scrape_configs:
+#   - job_name: 'agent-observatory'
+#     static_configs:
+#       - targets: ['host.docker.internal:8000']

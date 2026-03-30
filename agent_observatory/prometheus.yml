@@ -1,0 +1,20 @@
+# Prometheus configuration for scraping agent metrics
+# Used by docker-compose.yml
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Agent Observatory metrics
+  - job_name: 'agent-observatory'
+    static_configs:
+      # On Windows/Mac, use host.docker.internal to reach the host
+      # On Linux, use the actual host IP or network_mode: host
+      - targets: ['host.docker.internal:8000']
+    metrics_path: '/metrics'
+
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
